@@ -1,4 +1,4 @@
-/build
-/cmake-build-debug
-/xgboost
+build
+cmake-build-debug
+xgboost
 CMakeLists.txt
