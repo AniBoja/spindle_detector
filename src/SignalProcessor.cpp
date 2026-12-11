@@ -1,9 +1,10 @@
 #include <vector>
+#include <cstddef>
 #include <iir/Butterworth.h>
 
 class SignalProcessor {
 public:
-    SignalProcessor(int samplingRate, double windowDuration)
+    SignalProcessor(const int samplingRate, const double windowDuration)
         : samplingRate(samplingRate),
           windowSize(windowDuration * samplingRate) {
         sigmaFilter.setup(samplingRate, 13.5, 5.0);
@@ -11,18 +12,34 @@ public:
     }
     void process(const std::vector <double>& newSamples) {
         filterSigma(newSamples);
-        filterSigma(newSamples);
+        filterSlow(newSamples);
 
         updateBuffer(sigmaBuffer, sigmaSignal);
         updateBuffer(slowBuffer, slowSignal);
     };
-    std::vector<double> getSigmaSignal() const;
-    std::vector<double> getSlowSignal() const;
 
+    bool isWindowReady() const {
+        return sigmaBuffer.size() == windowSize && slowBuffer.size() == windowSize;
+    }
+
+    std::vector<double> getSigmaSignal() const {
+        return sigmaSignal;
+    }
+    std::vector<double> getSlowSignal() const {
+        return slowSignal;
+    }
+
+    std::vector<double> getSigmaWindow() const {
+        return sigmaBuffer;
+    }
+
+    std::vector<double> getSlowWindow() const {
+        return slowBuffer;
+    }
 
 private:
     int samplingRate;
-    int windowSize;
+    std::size_t windowSize;
 
     std::vector<double> sigmaSignal;
     std::vector<double> slowSignal;
@@ -33,24 +50,24 @@ private:
     Iir::Butterworth::BandPass<4> sigmaFilter;
     Iir::Butterworth::BandPass<4> slowFilter;
 
-    void updateBuffer(std::vector<double>& buffer, const std::vector<double>& newSamples) {
+    void updateBuffer(std::vector<double>& buffer, const std::vector<double>& newSamples) const {
         buffer.insert(buffer.end(), newSamples.begin(), newSamples.end());
         if (buffer.size() > windowSize) {
-            int dif = buffer.size() - windowSize;
+            const std::size_t dif = buffer.size() - windowSize;
             buffer.erase(buffer.begin(), buffer.begin() + dif);
         }
     }
 
-    void filterSigma(const std::vector <double>& eegWindow) {
+    void filterSigma(const std::vector <double>& newSamples) {
         sigmaSignal.clear();
-        for (double sample: eegWindow) {
+        for (const double sample: newSamples) {
             double filteredSample = sigmaFilter.filter(sample);
             sigmaSignal.push_back(filteredSample);
         }
     }
-    void filterSlow(const std::vector <double>& eegWindow) {
+    void filterSlow(const std::vector <double>& newSamples) {
         slowSignal.clear();
-        for (double sample: eegWindow) {
+        for (const double sample: newSamples) {
             double filteredSample = slowFilter.filter(sample);
             slowSignal.push_back(filteredSample);
         }

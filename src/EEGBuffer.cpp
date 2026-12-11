@@ -1,15 +1,16 @@
 #include <vector>
+#include <cstddef>
 
 class EEGBuffer {
 public:
-    EEGBuffer(int samplingRate, double windowDuration)
+    EEGBuffer(const int samplingRate, const double windowDuration)
         : samplingRate(samplingRate),
           windowSize(samplingRate * windowDuration),
           buffer(windowSize, 0),
           writeIndex(0),
           samplesStored(0) {}
 
-    void addSample(double sample) {
+    void addSample(const double sample) {
         buffer[writeIndex] = sample;
         writeIndex = (writeIndex + 1) % samplesStored;
         samplesStored++;
@@ -18,14 +19,13 @@ public:
         }
     }
 
-    void addSamples(std::vector<double>& samples) {
+    void addSamples(const std::vector<double>& samples) {
         for (double sample: samples) {
             addSample(sample);
         }
     }
     bool isWindowReady() const {
-        if (samplesStored == windowSize) return true;
-        return false;
+        return samplesStored == windowSize;
     }
     std::vector<double> getWindow() const {
         if (!isWindowReady()) return std::vector<double>();
@@ -42,7 +42,7 @@ public:
 private:
     std::vector<double> buffer;
     int samplingRate;
-    int windowSize;
+    std::size_t windowSize;
     int writeIndex;
     int samplesStored;
 };
