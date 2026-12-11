@@ -2,5 +2,6 @@ build/
 cmake-build-debug/
 xgboost/
 iir1/
+fftw-3.3.11/
 .idea/
 CMakeLists.txt
