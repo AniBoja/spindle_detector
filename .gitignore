@@ -1,5 +1,6 @@
-build
-cmake-build-debug
-xgboost
-.idea
+build/
+cmake-build-debug/
+xgboost/
+iir1/
+.idea/
 CMakeLists.txt
