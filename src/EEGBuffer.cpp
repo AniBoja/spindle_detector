@@ -1,48 +1,38 @@
-#include <vector>
-#include <cstddef>
+#include "EEGBuffer.hpp"
+#include <stdexcept>
+#include <cmath>
 
-class EEGBuffer {
-public:
-    EEGBuffer(const int samplingRate, const double windowDuration)
-        : samplingRate(samplingRate),
-          windowSize(samplingRate * windowDuration),
-          buffer(windowSize, 0),
-          writeIndex(0),
-          samplesStored(0) {}
-
-    void addSample(const double sample) {
-        buffer[writeIndex] = sample;
-        writeIndex = (writeIndex + 1) % samplesStored;
-        samplesStored++;
-        if (samplesStored < windowSize) {
-            samplesStored++;
+EEGBuffer::EEGBuffer(int samplingRate, double windowDuration)
+    : samplingRate(samplingRate),
+      windowSize(0),
+      buffer(
+          samplingRate > 0 && windowDuration > 0.0
+              ? static_cast<std::size_t>(
+                    std::round(samplingRate * windowDuration)
+                )
+              : 1
+      )
+{
+    if (samplingRate <= 0 || !std::isfinite(windowDuration) ||
+        windowDuration <= 0.0) {
+        throw std::invalid_argument("Invalid EEG buffer parameters.");
         }
-    }
 
-    void addSamples(const std::vector<double>& samples) {
-        for (double sample: samples) {
-            addSample(sample);
-        }
-    }
-    bool isWindowReady() const {
-        return samplesStored == windowSize;
-    }
-    std::vector<double> getWindow() const {
-        if (!isWindowReady()) return std::vector<double>();
-        int index = writeIndex;
-        std::vector<double> window;
-        for (int i = 0; i < windowSize; i++) {
-            window.push_back(buffer[index]);
-            index += 1;
-            if (index == windowSize) index = 0;
-        }
-        return window;
-    }
+    windowSize = buffer.getCapacity();
+}
 
-private:
-    std::vector<double> buffer;
-    int samplingRate;
-    std::size_t windowSize;
-    int writeIndex;
-    int samplesStored;
-};
+void EEGBuffer::addSample(double sample) {
+    buffer.addSample(sample);
+}
+
+void EEGBuffer::addSamples(const std::vector<double>& samples) {
+    buffer.addSamples(samples);
+}
+
+bool EEGBuffer::isWindowReady() const {
+    return buffer.isFull();
+}
+
+std::vector<double> EEGBuffer::getWindow() const {
+    return buffer.getWindow();
+}

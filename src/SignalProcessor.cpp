@@ -1,75 +1,69 @@
-#include <vector>
-#include <cstddef>
-#include <iir/Butterworth.h>
+#include "SignalProcessor.hpp"
 
-class SignalProcessor {
-public:
-    SignalProcessor(const int samplingRate, const double windowDuration)
-        : samplingRate(samplingRate),
-          windowSize(windowDuration * samplingRate) {
-        sigmaFilter.setup(samplingRate, 13.5, 5.0);
-        slowFilter.setup(samplingRate, 1.25, 1.5);
-    }
-    void process(const std::vector <double>& newSamples) {
-        filterSigma(newSamples);
-        filterSlow(newSamples);
-
-        updateBuffer(sigmaBuffer, sigmaSignal);
-        updateBuffer(slowBuffer, slowSignal);
-    };
-
-    bool isWindowReady() const {
-        return sigmaBuffer.size() == windowSize && slowBuffer.size() == windowSize;
-    }
-
-    std::vector<double> getSigmaSignal() const {
-        return sigmaSignal;
-    }
-    std::vector<double> getSlowSignal() const {
-        return slowSignal;
-    }
-
-    std::vector<double> getSigmaWindow() const {
-        return sigmaBuffer;
-    }
-
-    std::vector<double> getSlowWindow() const {
-        return slowBuffer;
-    }
-
-private:
-    int samplingRate;
-    std::size_t windowSize;
-
-    std::vector<double> sigmaSignal;
-    std::vector<double> slowSignal;
-
-    std::vector<double> sigmaBuffer;
-    std::vector<double> slowBuffer;
-
-    Iir::Butterworth::BandPass<4> sigmaFilter;
-    Iir::Butterworth::BandPass<4> slowFilter;
-
-    void updateBuffer(std::vector<double>& buffer, const std::vector<double>& newSamples) const {
-        buffer.insert(buffer.end(), newSamples.begin(), newSamples.end());
-        if (buffer.size() > windowSize) {
-            const std::size_t dif = buffer.size() - windowSize;
-            buffer.erase(buffer.begin(), buffer.begin() + dif);
+SignalProcessor::SignalProcessor(int samplingRate, double windowDuration)
+    : samplingRate(samplingRate),
+      windowSize(
+          samplingRate > 0 && std::isfinite(windowDuration) &&
+          windowDuration > 0.0
+              ? static_cast<std::size_t>(
+                    std::round(samplingRate * windowDuration)
+                )
+              : 1
+      ),
+      sigmaBuffer(windowSize),
+      slowBuffer(windowSize)
+{
+    if (samplingRate <= 32 ||
+        !std::isfinite(windowDuration) ||
+        windowDuration <= 0.0 ||
+        windowSize == 0) {
+        throw std::invalid_argument("Invalid SignalProcessor parameters.");
         }
-    }
 
-    void filterSigma(const std::vector <double>& newSamples) {
-        sigmaSignal.clear();
-        for (const double sample: newSamples) {
-            double filteredSample = sigmaFilter.filter(sample);
-            sigmaSignal.push_back(filteredSample);
-        }
+    sigmaFilter.setup(samplingRate, 13.5, 5.0);
+    slowFilter.setup(samplingRate, 1.25, 1.5);
+}
+
+void SignalProcessor::process(const std::vector<double>& newSamples) {
+    filterSigma(newSamples);
+    filterSlow(newSamples);
+
+    sigmaBuffer.addSamples(sigmaSignal);
+    slowBuffer.addSamples(slowSignal);
+}
+
+void SignalProcessor::filterSigma(const std::vector<double>& newSamples) {
+    sigmaSignal.clear();
+
+    for (const double sample : newSamples) {
+        sigmaSignal.push_back(sigmaFilter.filter(sample));
     }
-    void filterSlow(const std::vector <double>& newSamples) {
-        slowSignal.clear();
-        for (const double sample: newSamples) {
-            double filteredSample = slowFilter.filter(sample);
-            slowSignal.push_back(filteredSample);
-        }
+}
+
+void SignalProcessor::filterSlow(const std::vector<double>& newSamples) {
+    slowSignal.clear();
+
+    for (const double sample : newSamples) {
+        slowSignal.push_back(slowFilter.filter(sample));
     }
-};
+}
+
+bool SignalProcessor::isWindowReady() const {
+    return sigmaBuffer.isFull() && slowBuffer.isFull();
+}
+
+std::vector<double> SignalProcessor::getSigmaSignal() const {
+    return sigmaSignal;
+}
+
+std::vector<double> SignalProcessor::getSlowSignal() const {
+    return slowSignal;
+}
+
+std::vector<double> SignalProcessor::getSigmaWindow() const {
+    return sigmaBuffer.getWindow();
+}
+
+std::vector<double> SignalProcessor::getSlowWindow() const {
+    return slowBuffer.getWindow();
+}
