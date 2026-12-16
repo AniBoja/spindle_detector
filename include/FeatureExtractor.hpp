@@ -5,18 +5,23 @@
 #include <algorithm>
 #include <fftw3.h>
 #include <functional>
-#include "SignalProcessor.hpp"
+#include <cmath>
+#include "EEGBuffer.hpp"
 
 class FeatureExtractor {
 public:
-    explicit FeatureExtractor(const SignalProcessor& processor);
+    explicit FeatureExtractor(const EEGBuffer& eegBuffer);
 
-    double calculateSigmaPower() const;
+    std::vector<double> calculatePSD() const;
 
-    double calculateSlowPower() const;
+    std::vector<double> computeFeatures();
 
-    double calculateSpectralEntropy() const;
+
 
 private:
-    const SignalProcessor& processor;
+    const EEGBuffer& eegBuffer;
+
+    double calculateSpectralEntropy(const std::vector<double>& psd) const;
+
+    double inVsOutPower(const std::vector<double>& psd) const;
 };

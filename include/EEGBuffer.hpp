@@ -6,6 +6,8 @@ class EEGBuffer {
 public:
     EEGBuffer(int samplingRate, double windowDuration);
 
+    int samplingRate;
+
     void addSample(double sample);
 
     void addSamples(const std::vector<double>& samples);
@@ -15,7 +17,7 @@ public:
     std::vector<double> getWindow() const;
 
 private:
-    int samplingRate;
+
     std::size_t windowSize;
 
     CircularBuffer buffer;
